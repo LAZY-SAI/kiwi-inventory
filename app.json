@@ -12,6 +12,7 @@
     },
     "android": {
       "package":"com.LAZY.kiwiinventory",
+      "allowBackup":false,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -34,7 +35,10 @@
           "imageWidth": 76
         }
       ],
-      "expo-sqlite",
+      ["expo-sqlite",
+    {
+      "useSQLCipher":true
+    }],
       "expo-secure-store",
       "expo-sharing"
     ],

@@ -48,6 +48,8 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "babel-plugin-inline-import": "^3.0.0",
+    "drizzle-kit": "^0.31.11",
     "typescript": "~6.0.3"
   },
   "scripts": {

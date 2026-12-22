@@ -29,14 +29,14 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger> */}
 
-      <NativeTabs.Trigger name="(tabs)/product">
+      <NativeTabs.Trigger name="products">
 
         <NativeTabs.Trigger.Label>Product</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={require('@/assets/expo.icon/Assets/package-search.png')} />
       </NativeTabs.Trigger>
 
 
-      <NativeTabs.Trigger name="(tabs)/detail">
+      <NativeTabs.Trigger name="detail">
         <NativeTabs.Trigger.Label>Detail</NativeTabs.Trigger.Label>
          <NativeTabs.Trigger.Icon src={require('@/assets/expo.icon/Assets/receipt-text.png')}/> 
         </NativeTabs.Trigger>

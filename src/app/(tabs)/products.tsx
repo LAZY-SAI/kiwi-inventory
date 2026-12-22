@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { FlatList, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { router } from "expo-router";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ProductCard } from "@/components/cards/ProductCards";
 import { sampleBrands, sampleProducts } from "@/data/sample-products";
@@ -14,7 +22,8 @@ export default function Products() {
   const filtered = sampleProducts.filter((p) => {
     const matchesBrand = brand === null || p.brand === brand;
     const matchesText =
-      search === "" || `${p.name} ${p.brand} ${p.shadeCode}`.toLowerCase().includes(search);
+      search === "" ||
+      `${p.name} ${p.brand} ${p.shadeCode}`.toLowerCase().includes(search);
     return matchesBrand && matchesText;
   });
 
@@ -22,8 +31,23 @@ export default function Products() {
     <View className="flex-1 bg-[#F5F7FA] dark:bg-[#1C1C1E]">
       <SafeAreaView style={{ flex: 1 }}>
         <View className="px-4 pt-4">
-          <Text className="mb-3 text-2xl font-bold text-gray-900 dark:text-white">Products</Text>
+          {/* Header */}
+          <View className="mb-3 w-full flex-row items-center justify-between">
+            <Text className="text-2xl font-bold text-gray-900 dark:text-white">
+              Products
+            </Text>
 
+            <Pressable
+              onPress={() => router.push("/product/new")}
+              className="rounded-md bg-blue-500 px-4 py-2.5 active:opacity-80"
+            >
+              <Text className="text-sm font-semibold text-white">
+                + Add Product
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Search */}
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -33,7 +57,11 @@ export default function Products() {
           />
 
           {/* Brand filter chips */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="my-3 grow-0">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="my-3 grow-0"
+          >
             {[null, ...sampleBrands].map((b) => {
               const active = brand === b;
               return (
@@ -63,10 +91,15 @@ export default function Products() {
           </Text>
         </View>
 
+        {/* Product list: tap  card to open that product */}
         <FlatList
           data={filtered}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => <ProductCard product={item} />}
+          renderItem={({ item }) => (
+            <Pressable onPress={() => router.push(`/product/${item.id}`)}>
+              <ProductCard product={item} />
+            </Pressable>
+          )}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
