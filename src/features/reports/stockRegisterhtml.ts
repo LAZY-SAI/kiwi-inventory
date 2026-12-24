@@ -23,7 +23,7 @@ export function buildRegisterHtml(dateKey: string, rows: RegisterRow[], generate
         <td class="c">${i + 1}</td>
         <td>${date}</td>
         <td>${esc(r.name)} - ${formatSize(r.sizeBase, r.measure)}${
-          r.shade ? `<div class="sub">${esc(r.shade)}</div>` : ""
+          r.typeName ? `<div class="sub">${esc(r.typeName)}</div>` : ""
         }</td>
         <td class="r">${dash(r.received)}</td>
         <td class="r">${dash(r.issued)}</td>

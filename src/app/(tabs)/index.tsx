@@ -33,7 +33,7 @@ const SHOWN_LOW_STOCK = 8;
 
 function describeActivity(a: ActivityRow) {
   const qty = Math.abs(a.quantityPacks);
-  const what = `${qty} × ${formatSize(a.sizeBase, a.measure)} ${a.productName}`;
+ const what = `${qty} × ${formatSize(a.sizeBase, a.measure)} ${a.productName}${a.typeName ? ` (${a.typeName})` : ""}`;
   if (a.type === "purchase") return `Restocked ${what}`;
   if (a.type === "sale") return `Sold ${what}`;
   return a.quantityPacks >= 0 ? `Added ${what} (adjustment)` : `Removed ${what} (adjustment)`;
@@ -167,11 +167,9 @@ export default function Dashboard() {
                             <Text className="text-sm font-medium text-gray-900 dark:text-white" numberOfLines={1}>
                               {item.name} · {formatSize(item.sizeBase, item.measure)}
                             </Text>
-                            {!!item.shade && (
-                              <Text className="text-xs text-gray-500 dark:text-gray-400" numberOfLines={1}>
-                                {item.shade}
-                              </Text>
-                            )}
+                           <Text className="text-sm font-medium text-gray-900 dark:text-white" numberOfLines={1}>
+  {item.name}{item.typeName ? ` · ${item.typeName}` : ""} · {formatSize(item.sizeBase, item.measure)}
+</Text>
                           </View>
                           <Text
                             className={`text-sm font-semibold ${
@@ -211,11 +209,7 @@ export default function Dashboard() {
                     >
                       <View className="flex-1 pr-3">
                         <Text className="text-sm text-gray-700 dark:text-gray-300">{describeActivity(a)}</Text>
-                        {!!a.shade && (
-                          <Text className="text-xs text-gray-500 dark:text-gray-400" numberOfLines={1}>
-                            {a.shade}
-                          </Text>
-                        )}
+                        
                       </View>
                       <Text className="text-xs text-gray-500 dark:text-gray-400">{formatWhen(a.createdAt)}</Text>
                     </View>

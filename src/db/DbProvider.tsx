@@ -34,6 +34,7 @@ function Migrated({ db, children }: { db: AppDb; children: ReactNode }) {
       <Centered>
         <Text className="text-center text-red-600">
           Migration error: {error.message}
+          
         </Text>
       </Centered>
     );

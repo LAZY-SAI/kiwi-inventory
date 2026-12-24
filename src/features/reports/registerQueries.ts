@@ -1,13 +1,13 @@
 import { desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
-import { productVariants, products, stockMovements } from "@/db/schema";
+import { productVariants, products, stockMovements, productTypes } from "@/db/schema";
 import { dayRange, toDateKey } from "@/utils/date";
 import type { Measure } from "@/utils/units";
 
 export type RegisterRow = {
   variantId: number;
   name: string;
-  shade: string | null;
+  typeName:string | null;
   sizeBase: number;
   measure: Measure;
   received: number; // packs that arrived that day
@@ -29,7 +29,7 @@ export async function getDayRegister(db: AppDb, dateKey: string): Promise<Regist
     .select({
       variantId: stockMovements.variantId,
       name: products.name,
-      shade: products.shade,
+      typeName:productTypes.name,
       sizeBase: productVariants.sizeBase,
       measure: products.measure,
       received: sql<number>`coalesce(sum(case when ${t} = 'purchase' and ${c} >= ${startMs} then ${q} else 0 end), 0)`,
@@ -40,11 +40,12 @@ export async function getDayRegister(db: AppDb, dateKey: string): Promise<Regist
     })
     .from(stockMovements)
     .innerJoin(productVariants, eq(stockMovements.variantId, productVariants.id))
-    .innerJoin(products, eq(productVariants.productId, products.id))
+    .innerJoin(productTypes, eq(productVariants.typeId, productTypes.id))
+    .innerJoin(products, eq(productTypes.productId, products.id))
     .where(lt(c, end))
     .groupBy(stockMovements.variantId)
     .having(sql`sum(case when ${c} >= ${startMs} then 1 else 0 end) > 0`)
-    .orderBy(products.name, products.shade, desc(productVariants.sizeBase));
+    .orderBy(products.name, productTypes.id, desc(productVariants.sizeBase));
 
   return rows;
 }

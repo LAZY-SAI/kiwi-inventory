@@ -11,7 +11,6 @@ export const brands = sqliteTable('brands', {
   createdAt: createdAt(),
 });
 
-// One product line, e.g. "Royal Beauty Luxury Emulsion" + shade group "RB-20"
 export const products = sqliteTable(
   'products',
   {
@@ -19,10 +18,8 @@ export const products = sqliteTable(
     brandId: integer('brand_id')
       .notNull()
       .references(() => brands.id),
-    name: text('name').notNull(),
-    shade: text('shade'),
+    name: text('name').notNull(), // "Xtra-Care Exterior Emulsion"
     category: text('category'),
-    // volume = ml / L, weight = g / kg
     measure: text('measure', { enum: ['volume', 'weight'] }).notNull(),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
@@ -33,24 +30,38 @@ export const products = sqliteTable(
   (t) => [index('products_brand_idx').on(t.brandId)],
 );
 
-// One pack size of a product, with its own prices and stock.
-export const productVariants = sqliteTable(
-  'product_variants',
+export const productTypes = sqliteTable(
+  'product_types',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     productId: integer('product_id')
       .notNull()
       .references(() => products.id),
+    name: text('name'),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index('types_product_idx').on(t.productId)],
+);
+
+// One pack size of a product, with its own prices and stock.
+export const productVariants = sqliteTable(
+  'product_variants',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    typeId: integer('type_id')
+      .notNull()
+      .references(() => productTypes.id),
     sizeBase: integer('size_base').notNull(), // ml for volume, grams for weight
-    dealerPricePaisa: integer('dealer_price_paisa'), // from the dealer list, before tax
-    sellPricePaisa: integer('sell_price_paisa'), // set by the owner
+    dealerPricePaisa: integer('dealer_price_paisa'),
+    sellPricePaisa: integer('sell_price_paisa'),
     lowStockPacks: integer('low_stock_packs').notNull().default(0),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
-    index('variants_product_idx').on(t.productId),
-    uniqueIndex('variants_product_size_uq').on(t.productId, t.sizeBase),
+    index('variants_type_idx').on(t.typeId),
+    uniqueIndex('variants_type_size_uq').on(t.typeId, t.sizeBase),
   ],
 );
 

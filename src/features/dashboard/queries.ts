@@ -1,6 +1,6 @@
 import { desc, eq, gte, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
-import { productVariants, products, sales, stockMovements } from "@/db/schema";
+import { productTypes, productVariants, products, sales, stockMovements } from "@/db/schema";
 import type { ProductListItem } from "@/utils/queries";
 import type { Measure } from "@/utils/units";
 
@@ -8,7 +8,7 @@ export type LowStockItem = {
   variantId: number;
   productId: number;
   name: string;
-  shade: string | null;
+  typeName: string | null;
   sizeBase: number;
   measure: Measure;
   stockPacks: number;
@@ -22,23 +22,25 @@ export function buildSummary(items: ProductListItem[]) {
   const low: LowStockItem[] = [];
 
   for (const p of items) {
-    for (const v of p.variants) {
-      const stock = Math.max(0, v.stockPacks);
-      totalPacks += stock;
-      stockValuePaisa += stock * (v.dealerPricePaisa ?? 0);
+    for (const t of p.types) {
+      for (const v of t.variants) {
+        const stock = Math.max(0, v.stockPacks);
+        totalPacks += stock;
+        stockValuePaisa += stock * (v.dealerPricePaisa ?? 0);
 
-      // A warning level of 0 means "no warning wanted".
-      if (v.lowStockPacks > 0 && v.stockPacks <= v.lowStockPacks) {
-        low.push({
-          variantId: v.id,
-          productId: p.id,
-          name: p.name,
-          shade: p.shade,
-          sizeBase: v.sizeBase,
-          measure: p.measure,
-          stockPacks: v.stockPacks,
-          lowStockPacks: v.lowStockPacks,
-        });
+        // A warning level of 0 means "no warning wanted".
+        if (v.lowStockPacks > 0 && v.stockPacks <= v.lowStockPacks) {
+          low.push({
+            variantId: v.id,
+            productId: p.id,
+            name: p.name,
+            typeName: t.name,
+            sizeBase: v.sizeBase,
+            measure: p.measure,
+            stockPacks: v.stockPacks,
+            lowStockPacks: v.lowStockPacks,
+          });
+        }
       }
     }
   }
@@ -72,13 +74,14 @@ export async function listRecentActivity(db: AppDb, limit = 12) {
       quantityPacks: stockMovements.quantityPacks,
       createdAt: stockMovements.createdAt,
       productName: products.name,
-      shade: products.shade,
+      typeName: productTypes.name,
       sizeBase: productVariants.sizeBase,
       measure: products.measure,
     })
     .from(stockMovements)
     .innerJoin(productVariants, eq(stockMovements.variantId, productVariants.id))
-    .innerJoin(products, eq(productVariants.productId, products.id))
+    .innerJoin(productTypes, eq(productVariants.typeId, productTypes.id))
+    .innerJoin(products, eq(productTypes.productId, products.id))
     .orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
     .limit(limit);
 }

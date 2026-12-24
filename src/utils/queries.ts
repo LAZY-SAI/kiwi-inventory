@@ -1,6 +1,6 @@
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { AppDb } from "@/db/client";
-import { brands, productVariants, products, stockMovements } from "@/db/schema";
+import { brands, productTypes, productVariants, products, stockMovements } from "@/db/schema";
 import type { ParsedProduct, ParsedVariant } from "@/features/product/form";
 
 // The "tx" you receive inside db.transaction(...)
@@ -15,14 +15,15 @@ export type VariantRow = {
   stockPacks: number;
 };
 
+export type TypeRow = { id: number; name: string | null; variants: VariantRow[] };
+
 export type ProductListItem = {
   id: number;
   brand: string;
   name: string;
-  shade: string | null;
   category: string | null;
   measure: "volume" | "weight";
-  variants: VariantRow[];
+  types: TypeRow[];
 };
 
 // ---------- Reading ----------
@@ -33,48 +34,59 @@ async function fetchProducts(db: AppDb, productId?: number): Promise<ProductList
       productId: products.id,
       brand: brands.name,
       name: products.name,
-      shade: products.shade,
       category: products.category,
       measure: products.measure,
+      typeId: productTypes.id,
+      typeName: productTypes.name,
       variantId: productVariants.id,
       sizeBase: productVariants.sizeBase,
       dealerPricePaisa: productVariants.dealerPricePaisa,
       sellPricePaisa: productVariants.sellPricePaisa,
       lowStockPacks: productVariants.lowStockPacks,
-      // stock = sum of all movements for this pack size
+      // stock = sum of all movements for this type's pack size
       stockPacks: sql<number>`coalesce(sum(${stockMovements.quantityPacks}), 0)`,
     })
     .from(productVariants)
-    .innerJoin(products, eq(productVariants.productId, products.id))
+    .innerJoin(productTypes, eq(productVariants.typeId, productTypes.id))
+    .innerJoin(products, eq(productTypes.productId, products.id))
     .innerJoin(brands, eq(products.brandId, brands.id))
     .leftJoin(stockMovements, eq(stockMovements.variantId, productVariants.id))
     .where(
       and(
         eq(products.isActive, true),
+        eq(productTypes.isActive, true),
         eq(productVariants.isActive, true),
         productId === undefined ? undefined : eq(products.id, productId),
       ),
     )
+    // types stay in the order the owner entered them
     .groupBy(productVariants.id)
-    .orderBy(brands.name, products.name, products.shade, desc(productVariants.sizeBase));
+    .orderBy(brands.name, products.name, productTypes.id, desc(productVariants.sizeBase));
 
-  // One row per pack size comes back. Group them under their product.
+  // One row per pack size comes back. Group them into products, then types.
   const byProduct = new Map<number, ProductListItem>();
+  const byType = new Map<number, TypeRow>();
+
   for (const r of rows) {
-    let item = byProduct.get(r.productId);
-    if (!item) {
-      item = {
+    let product = byProduct.get(r.productId);
+    if (!product) {
+      product = {
         id: r.productId,
         brand: r.brand,
         name: r.name,
-        shade: r.shade,
         category: r.category,
         measure: r.measure,
-        variants: [],
+        types: [],
       };
-      byProduct.set(r.productId, item);
+      byProduct.set(r.productId, product);
     }
-    item.variants.push({
+    let type = byType.get(r.typeId);
+    if (!type) {
+      type = { id: r.typeId, name: r.typeName, variants: [] };
+      byType.set(r.typeId, type);
+      product.types.push(type);
+    }
+    type.variants.push({
       id: r.variantId,
       sizeBase: r.sizeBase,
       dealerPricePaisa: r.dealerPricePaisa,
@@ -122,7 +134,7 @@ function findOrCreateBrandId(tx: Tx, rawName: string): number {
   return tx.insert(brands).values({ name }).returning({ id: brands.id }).get().id;
 }
 
-function upsertVariant(tx: Tx, productId: number, v: ParsedVariant) {
+function upsertVariant(tx: Tx, typeId: number, v: ParsedVariant) {
   const values = {
     dealerPricePaisa: v.dealerPricePaisa,
     sellPricePaisa: v.sellPricePaisa,
@@ -134,7 +146,7 @@ function upsertVariant(tx: Tx, productId: number, v: ParsedVariant) {
   if (v.id !== null) {
     tx.update(productVariants)
       .set(values)
-      .where(and(eq(productVariants.id, v.id), eq(productVariants.productId, productId)))
+      .where(and(eq(productVariants.id, v.id), eq(productVariants.typeId, typeId)))
       .run();
     return;
   }
@@ -143,7 +155,7 @@ function upsertVariant(tx: Tx, productId: number, v: ParsedVariant) {
   const existing = tx
     .select({ id: productVariants.id })
     .from(productVariants)
-    .where(and(eq(productVariants.productId, productId), eq(productVariants.sizeBase, v.sizeBase)))
+    .where(and(eq(productVariants.typeId, typeId), eq(productVariants.sizeBase, v.sizeBase)))
     .get();
 
   let variantId: number;
@@ -153,7 +165,7 @@ function upsertVariant(tx: Tx, productId: number, v: ParsedVariant) {
   } else {
     variantId = tx
       .insert(productVariants)
-      .values({ productId, sizeBase: v.sizeBase, ...values })
+      .values({ typeId, sizeBase: v.sizeBase, ...values })
       .returning({ id: productVariants.id })
       .get().id;
   }
@@ -166,22 +178,41 @@ function upsertVariant(tx: Tx, productId: number, v: ParsedVariant) {
   }
 }
 
+function saveVariants(tx: Tx, typeId: number, variants: ParsedVariant[], archiveMissing: boolean) {
+  if (archiveMissing) {
+    // Packs that were removed in the form are hidden, not deleted.
+    const keep = new Set(variants.map((v) => v.id).filter((x): x is number => x !== null));
+    const current = tx
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .where(and(eq(productVariants.typeId, typeId), eq(productVariants.isActive, true)))
+      .all();
+    for (const row of current) {
+      if (!keep.has(row.id)) {
+        tx.update(productVariants).set({ isActive: false }).where(eq(productVariants.id, row.id)).run();
+      }
+    }
+  }
+  for (const v of variants) upsertVariant(tx, typeId, v);
+}
+
 export function createProduct(db: AppDb, input: ParsedProduct): number {
   return db.transaction((tx) => {
     const brandId = findOrCreateBrandId(tx, input.brandName);
     const product = tx
       .insert(products)
-      .values({
-        brandId,
-        name: input.name,
-        shade: input.shade,
-        category: input.category,
-        measure: input.measure,
-      })
+      .values({ brandId, name: input.name, category: input.category, measure: input.measure })
       .returning({ id: products.id })
       .get();
 
-    for (const v of input.variants) upsertVariant(tx, product.id, v);
+    for (const t of input.types) {
+      const type = tx
+        .insert(productTypes)
+        .values({ productId: product.id, name: t.name })
+        .returning({ id: productTypes.id })
+        .get();
+      saveVariants(tx, type.id, t.variants, false);
+    }
     return product.id;
   });
 }
@@ -192,37 +223,62 @@ export function updateProduct(db: AppDb, id: number, input: ParsedProduct) {
 
     // (the measure, liquid or weight, is never changed after creation)
     tx.update(products)
-      .set({
-        brandId,
-        name: input.name,
-        shade: input.shade,
-        category: input.category,
-        updatedAt: new Date(),
-      })
+      .set({ brandId, name: input.name, category: input.category, updatedAt: new Date() })
       .where(eq(products.id, id))
       .run();
 
-    // Packs that were removed in the form are hidden, not deleted.
-    const keep = new Set(input.variants.map((v) => v.id).filter((x): x is number => x !== null));
+    // Types that were removed in the form are hidden, not deleted.
+    const keep = new Set(input.types.map((t) => t.id).filter((x): x is number => x !== null));
     const current = tx
-      .select({ id: productVariants.id })
-      .from(productVariants)
-      .where(and(eq(productVariants.productId, id), eq(productVariants.isActive, true)))
+      .select({ id: productTypes.id })
+      .from(productTypes)
+      .where(and(eq(productTypes.productId, id), eq(productTypes.isActive, true)))
       .all();
     for (const row of current) {
       if (!keep.has(row.id)) {
-        tx.update(productVariants).set({ isActive: false }).where(eq(productVariants.id, row.id)).run();
+        tx.update(productTypes).set({ isActive: false }).where(eq(productTypes.id, row.id)).run();
       }
     }
 
-    for (const v of input.variants) upsertVariant(tx, id, v);
+    for (const t of input.types) {
+      let typeId: number;
+      if (t.id !== null) {
+        tx.update(productTypes)
+          .set({ name: t.name, isActive: true })
+          .where(and(eq(productTypes.id, t.id), eq(productTypes.productId, id)))
+          .run();
+        typeId = t.id;
+      } else {
+        // A new type. If one with this name was removed earlier, bring it back.
+        const existing = tx
+          .select({ id: productTypes.id })
+          .from(productTypes)
+          .where(
+            and(
+              eq(productTypes.productId, id),
+              t.name === null
+                ? isNull(productTypes.name)
+                : sql`lower(${productTypes.name}) = ${t.name.toLowerCase()}`,
+            ),
+          )
+          .get();
+        if (existing) {
+          tx.update(productTypes).set({ isActive: true }).where(eq(productTypes.id, existing.id)).run();
+          typeId = existing.id;
+        } else {
+          typeId = tx
+            .insert(productTypes)
+            .values({ productId: id, name: t.name })
+            .returning({ id: productTypes.id })
+            .get().id;
+        }
+      }
+      saveVariants(tx, typeId, t.variants, true);
+    }
   });
 }
 
 // "Remove" hides the product but keeps all its history.
 export function archiveProduct(db: AppDb, id: number) {
-  db.update(products)
-    .set({ isActive: false, updatedAt: new Date() })
-    .where(eq(products.id, id))
-    .run();
+  db.update(products).set({ isActive: false, updatedAt: new Date() }).where(eq(products.id, id)).run();
 }

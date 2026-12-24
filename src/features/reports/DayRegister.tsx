@@ -35,9 +35,9 @@ function DataRow({ row, index }: { row: RegisterRow; index: number }) {
         <Text className={`${t} pr-1`}>
           {row.name} · {formatSize(row.sizeBase, row.measure)}
         </Text>
-        {!!row.shade && (
+        {!!row.typeName && (
           <Text className="pr-1 text-[10px] text-gray-500 dark:text-gray-400" numberOfLines={1}>
-            {row.shade}
+            {row.typeName}
           </Text>
         )}
       </View>

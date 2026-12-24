@@ -43,36 +43,41 @@ export function recordRestock(
   });
 }
 
-// A correction on one pack size. deltaPacks is + (found/added) or - (lost/damaged).
-export function recordAdjustment(
+
+
+export function recordAdjustments(
   db: AppDb,
-  input: { variantId: number; deltaPacks: number; reason: string },
+  input: { reason: string; lines: { variantId: number; deltaPacks: number }[] },
 ) {
-  if (!Number.isInteger(input.deltaPacks) || input.deltaPacks === 0) {
-    throw new Error("Enter a whole number of packs");
-  }
   const reason = input.reason.trim();
   if (!reason) throw new Error("A reason is required");
 
+  const lines = input.lines.filter((l) => l.deltaPacks !== 0);
+  if (lines.length === 0) throw new Error("Enter a number of packs for at least one size");
+
   db.transaction((tx) => {
-    const row = tx
-      .select({ total: sql<number>`coalesce(sum(${stockMovements.quantityPacks}), 0)` })
-      .from(stockMovements)
-      .where(eq(stockMovements.variantId, input.variantId))
-      .get();
+    for (const line of lines) {
+      if (!Number.isInteger(line.deltaPacks)) throw new Error("Packs must be whole numbers");
 
-    const current = row?.total ?? 0;
-    if (current + input.deltaPacks < 0) {
-      throw new Error(`Only ${current} packs in stock, so you can't remove ${-input.deltaPacks}.`);
+      const row = tx
+        .select({ total: sql<number>`coalesce(sum(${stockMovements.quantityPacks}), 0)` })
+        .from(stockMovements)
+        .where(eq(stockMovements.variantId, line.variantId))
+        .get();
+
+      const current = row?.total ?? 0;
+      if (current + line.deltaPacks < 0) {
+        throw new Error(`Only ${current} packs in stock, so you can't remove ${-line.deltaPacks}.`);
+      }
+
+      tx.insert(stockMovements)
+        .values({
+          variantId: line.variantId,
+          type: "adjustment",
+          quantityPacks: line.deltaPacks,
+          note: reason,
+        })
+        .run();
     }
-
-    tx.insert(stockMovements)
-      .values({
-        variantId: input.variantId,
-        type: "adjustment",
-        quantityPacks: input.deltaPacks,
-        note: reason,
-      })
-      .run();
   });
 }

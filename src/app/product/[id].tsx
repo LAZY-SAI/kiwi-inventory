@@ -70,23 +70,27 @@ export default function EditProduct() {
   const initialValues: ProductFormValues = {
     brand: product.brand,
     name: product.name,
-    shade: product.shade ?? "",
     category: product.category ?? "",
     measure: product.measure,
-    variants: product.variants.map((v) => {
-      const size = fromBase(v.sizeBase, product.measure);
-      return {
-        key: `v-${v.id}`,
-        id: v.id,
-        size: size.value,
-        unit: size.unit,
-        dealerPriceRs: v.dealerPricePaisa == null ? "" : String(paisaToRs(v.dealerPricePaisa)),
-        sellPriceRs: v.sellPricePaisa == null ? "" : String(paisaToRs(v.sellPricePaisa)),
-        lowStockPacks: String(v.lowStockPacks),
-        openingPacks: "",
-        stockPacks: v.stockPacks,
-      };
-    }),
+    types: product.types.map((t) => ({
+      key: `t-${t.id}`,
+      id: t.id,
+      name: t.name ?? "",
+      variants: t.variants.map((v) => {
+        const size = fromBase(v.sizeBase, product.measure);
+        return {
+          key: `v-${v.id}`,
+          id: v.id,
+          size: size.value,
+          unit: size.unit,
+          dealerPriceRs: v.dealerPricePaisa == null ? "" : String(paisaToRs(v.dealerPricePaisa)),
+          sellPriceRs: v.sellPricePaisa == null ? "" : String(paisaToRs(v.sellPricePaisa)),
+          lowStockPacks: String(v.lowStockPacks),
+          openingPacks: "",
+          stockPacks: v.stockPacks,
+        };
+      }),
+    })),
   };
 
   function confirmArchive() {
@@ -121,9 +125,9 @@ export default function EditProduct() {
           router.back();
         }}
         onArchive={confirmArchive}
-        onAdjustVariant={(variantId) =>
-    router.push({ pathname: "/stock/adjust", params: { variantId: String(variantId) } })
-  }
+        onAdjustType={(typeId) =>
+          router.push({ pathname: "/stock/adjust", params: { typeId: String(typeId) } })
+        }
       />
     </>
   );

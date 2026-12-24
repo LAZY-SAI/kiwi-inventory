@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "954f4eef-4e0f-4579-bafd-717a4c860fc7",
+  "id": "48daac4b-7639-417b-a137-6f5b8bad8bd8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "brands": {
@@ -43,8 +43,89 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "product_variants": {
-      "name": "product_variants",
+    "daily_reports": {
+      "name": "daily_reports",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "report_date": {
+          "name": "report_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_count": {
+          "name": "item_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "received_packs": {
+          "name": "received_packs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issued_packs": {
+          "name": "issued_packs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "exported_at": {
+          "name": "exported_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "daily_reports_report_date_unique": {
+          "name": "daily_reports_report_date_unique",
+          "columns": [
+            "report_date"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "product_types": {
+      "name": "product_types",
       "columns": {
         "id": {
           "name": "id",
@@ -55,6 +136,74 @@
         },
         "product_id": {
           "name": "product_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "types_product_idx": {
+          "name": "types_product_idx",
+          "columns": [
+            "product_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "product_types_product_id_products_id_fk": {
+          "name": "product_types_product_id_products_id_fk",
+          "tableFrom": "product_types",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "product_variants": {
+      "name": "product_variants",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "type_id": {
+          "name": "type_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -106,29 +255,29 @@
         }
       },
       "indexes": {
-        "variants_product_idx": {
-          "name": "variants_product_idx",
+        "variants_type_idx": {
+          "name": "variants_type_idx",
           "columns": [
-            "product_id"
+            "type_id"
           ],
           "isUnique": false
         },
-        "variants_product_size_uq": {
-          "name": "variants_product_size_uq",
+        "variants_type_size_uq": {
+          "name": "variants_type_size_uq",
           "columns": [
-            "product_id",
+            "type_id",
             "size_base"
           ],
           "isUnique": true
         }
       },
       "foreignKeys": {
-        "product_variants_product_id_products_id_fk": {
-          "name": "product_variants_product_id_products_id_fk",
+        "product_variants_type_id_product_types_id_fk": {
+          "name": "product_variants_type_id_product_types_id_fk",
           "tableFrom": "product_variants",
-          "tableTo": "products",
+          "tableTo": "product_types",
           "columnsFrom": [
-            "product_id"
+            "type_id"
           ],
           "columnsTo": [
             "id"
@@ -163,13 +312,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "shade": {
-          "name": "shade",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "category": {

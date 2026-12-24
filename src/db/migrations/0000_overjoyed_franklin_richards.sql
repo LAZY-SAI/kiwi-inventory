@@ -5,25 +5,47 @@ CREATE TABLE `brands` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `brands_name_unique` ON `brands` (`name`);--> statement-breakpoint
-CREATE TABLE `product_variants` (
+CREATE TABLE `daily_reports` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`report_date` text NOT NULL,
+	`file_name` text NOT NULL,
+	`item_count` integer NOT NULL,
+	`received_packs` integer NOT NULL,
+	`issued_packs` integer NOT NULL,
+	`source` text NOT NULL,
+	`generated_at` integer NOT NULL,
+	`exported_at` integer
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `daily_reports_report_date_unique` ON `daily_reports` (`report_date`);--> statement-breakpoint
+CREATE TABLE `product_types` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`product_id` integer NOT NULL,
+	`name` text,
+	`is_active` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `types_product_idx` ON `product_types` (`product_id`);--> statement-breakpoint
+CREATE TABLE `product_variants` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`type_id` integer NOT NULL,
 	`size_base` integer NOT NULL,
 	`dealer_price_paisa` integer,
 	`sell_price_paisa` integer,
 	`low_stock_packs` integer DEFAULT 0 NOT NULL,
 	`is_active` integer DEFAULT true NOT NULL,
 	`created_at` integer NOT NULL,
-	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE no action
+	FOREIGN KEY (`type_id`) REFERENCES `product_types`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
-CREATE INDEX `variants_product_idx` ON `product_variants` (`product_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `variants_product_size_uq` ON `product_variants` (`product_id`,`size_base`);--> statement-breakpoint
+CREATE INDEX `variants_type_idx` ON `product_variants` (`type_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `variants_type_size_uq` ON `product_variants` (`type_id`,`size_base`);--> statement-breakpoint
 CREATE TABLE `products` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`brand_id` integer NOT NULL,
 	`name` text NOT NULL,
-	`shade` text,
 	`category` text,
 	`measure` text NOT NULL,
 	`is_active` integer DEFAULT true NOT NULL,

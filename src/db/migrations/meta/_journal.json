@@ -5,22 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1798015771772,
-      "tag": "0000_bumpy_pete_wisdom",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1798021004542,
-      "tag": "0001_slow_thena",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1798107859203,
-      "tag": "0002_zippy_carlie_cooper",
+      "when": 1798112960212,
+      "tag": "0000_overjoyed_franklin_richards",
       "breakpoints": true
     }
   ]

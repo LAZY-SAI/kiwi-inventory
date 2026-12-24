@@ -1,1 +1,0 @@
-ALTER TABLE `daily_reports` ADD `exported_at` integer;
