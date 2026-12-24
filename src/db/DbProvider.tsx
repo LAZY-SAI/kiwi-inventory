@@ -1,14 +1,20 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import { openDb, type AppDb } from './client';
-import migrations from './migrations/migrations';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
+import { openDb, type AppDb } from "./client";
+import migrations from "./migrations/migrations";
 
 const DbContext = createContext<AppDb | null>(null);
 
 export function useDb(): AppDb {
   const db = useContext(DbContext);
-  if (!db) throw new Error('useDb must be used inside <DbProvider>');
+  if (!db) throw new Error("useDb must be used inside <DbProvider>");
   return db;
 }
 
@@ -26,7 +32,9 @@ function Migrated({ db, children }: { db: AppDb; children: ReactNode }) {
   if (error) {
     return (
       <Centered>
-        <Text className="text-center text-red-600">Migration error: {error.message}</Text>
+        <Text className="text-center text-red-600">
+          Migration error: {error.message}
+        </Text>
       </Centered>
     );
   }
@@ -51,7 +59,9 @@ export function DbProvider({ children }: { children: ReactNode }) {
   if (error) {
     return (
       <Centered>
-        <Text className="text-center text-red-600">Database error: {error.message}</Text>
+        <Text className="text-center text-red-600">
+          Database error: {error.message}
+        </Text>
       </Centered>
     );
   }

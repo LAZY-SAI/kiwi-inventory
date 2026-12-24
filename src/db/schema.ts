@@ -1,49 +1,78 @@
-import{sqliteTable, integer, text, index} from 'drizzle-orm/sqlite-core';
+import { sqliteTable, integer, text, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-const createdAt = () => 
-    integer('created_at', {mode: 'timestamp_ms'})
+const createdAt = () =>
+  integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
-    .$defaultFn(() => new Date())
+    .$defaultFn(() => new Date());
 
-export const brands = sqliteTable('brands',{
-    id: integer('id').primaryKey({autoIncrement: true}),
-    name: text('name').notNull(),
-    createdAt: createdAt(),
+export const brands = sqliteTable('brands', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull().unique(),
+  createdAt: createdAt(),
 });
 
-export const products = sqliteTable('products',{
-    id: integer('id').primaryKey({autoIncrement:true}),
-    brandId: integer('brand_id').notNull().references(()=> brands.id),
+// One product line, e.g. "Royal Beauty Luxury Emulsion" + shade group "RB-20"
+export const products = sqliteTable(
+  'products',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    brandId: integer('brand_id')
+      .notNull()
+      .references(() => brands.id),
     name: text('name').notNull(),
-    shadeCode: text('shade_code'),
-    finish:text('finish', {enum: ['matt', 'satin', 'glossy']}),
-    canSizeMl : integer('can_size_ml').notNull(),
-    pricePerLiterPaisa: integer('price_per_liter').notNull(),
-    lowStockMl: integer('low_stock_ml').notNull().default(0),
-    isActive: integer('is_active',{mode : 'boolean'}).notNull().default(true),
+    shade: text('shade'),
+    category: text('category'),
+    // volume = ml / L, weight = g / kg
+    measure: text('measure', { enum: ['volume', 'weight'] }).notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
-    updatedAt : integer('updated_at', {mode:'timestamp_ms'}).notNull().$defaultFn(() => new Date())
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index('products_brand_idx').on(t.brandId)],
+);
 
-},
-(t)=>[index('products_brand_idx').on(t.brandId)]//indexing
-)
+// One pack size of a product, with its own prices and stock.
+export const productVariants = sqliteTable(
+  'product_variants',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id),
+    sizeBase: integer('size_base').notNull(), // ml for volume, grams for weight
+    dealerPricePaisa: integer('dealer_price_paisa'), // from the dealer list, before tax
+    sellPricePaisa: integer('sell_price_paisa'), // set by the owner
+    lowStockPacks: integer('low_stock_packs').notNull().default(0),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('variants_product_idx').on(t.productId),
+    uniqueIndex('variants_product_size_uq').on(t.productId, t.sizeBase),
+  ],
+);
 
+// Stock = sum of these. Restocks are +, sales are -, in whole packs.
+export const stockMovements = sqliteTable(
+  'stock_movements',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    type: text('type', { enum: ['purchase', 'sale', 'adjustment'] }).notNull(),
+    quantityPacks: integer('quantity_packs').notNull(), // signed
+    costPerPackPaisa: integer('cost_per_pack_paisa'),
+    refId: integer('ref_id'),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('movements_variant_idx').on(t.variantId)],
+);
 
-export const stockMovements = sqliteTable('stock_movements',{
-    id:integer('id').primaryKey({autoIncrement:true}),
-    productId:integer('product_id').notNull().references(()=> products.id),
-    type: text('type',{enum:['purchase','sale','adjustment']}).notNull(),
-    quantityMl: integer('quantity_ml').notNull(),// signed + in, - out
-    costPerLiterPaisa: integer('cost_per_liter'),//for purchase
-    refId:integer('ref_id'),// sale id or purchase id this belongs to
-    note:text('note'),//reason for adjustment
-    createdAt:createdAt()
-},
-(t)=>[index('movements_product_idx').on(t.productId)]
-)
-
-export const sales = sqliteTable('sales',{
-    
+export const sales = sqliteTable('sales', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   customerName: text('customer_name'),
   paymentType: text('payment_type', { enum: ['cash', 'credit', 'online'] })
@@ -53,8 +82,7 @@ export const sales = sqliteTable('sales',{
   note: text('note'),
   createdByUserId: integer('created_by_user_id'),
   createdAt: createdAt(),
-
-})
+});
 
 export const saleItems = sqliteTable(
   'sale_items',
@@ -63,11 +91,11 @@ export const saleItems = sqliteTable(
     saleId: integer('sale_id')
       .notNull()
       .references(() => sales.id),
-    productId: integer('product_id')
+    variantId: integer('variant_id')
       .notNull()
-      .references(() => products.id),
-    quantityMl: integer('quantity_ml').notNull(),
-    pricePerLiterPaisa: integer('price_per_liter_paisa').notNull(), // price AT SALE TIME
+      .references(() => productVariants.id),
+    quantityPacks: integer('quantity_packs').notNull(),
+    pricePerPackPaisa: integer('price_per_pack_paisa').notNull(), // price AT SALE TIME
     lineTotalPaisa: integer('line_total_paisa').notNull(),
   },
   (t) => [index('sale_items_sale_idx').on(t.saleId)],
@@ -87,4 +115,19 @@ export const users = sqliteTable('users', {
   pinHash: text('pin_hash').notNull(),
   pinSalt: text('pin_salt').notNull(),
   createdAt: createdAt(),
-})
+});
+
+
+export const dailyReports = sqliteTable('daily_reports', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  reportDate: text('report_date').notNull().unique(), // the shop's local day, "2026-12-23"
+  fileName: text('file_name').notNull(),
+  itemCount: integer('item_count').notNull(),
+  receivedPacks: integer('received_packs').notNull(),
+  issuedPacks: integer('issued_packs').notNull(),
+  source: text('source', { enum: ['auto', 'manual'] }).notNull(),
+  generatedAt: integer('generated_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  exportedAt: integer('exported_at', { mode: 'timestamp_ms' }), // when the copy was placed in the download folder
+});
