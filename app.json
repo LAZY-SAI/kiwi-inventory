@@ -11,39 +11,50 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
-      "package":"com.LAZY.kiwiinventory",
-      "allowBackup":false,
-       "adaptiveIcon": {
-    "foregroundImage": "./assets/images/inv2.jpeg",
-    "backgroundColor": "#FFFFFF"
-  },
-  "predictiveBackGestureEnabled": false
+      "package": "com.lazy.kiwiinventory",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/inv2.jpeg",
+        "backgroundColor": "#FFFFFF"
+      },
+      "predictiveBackGestureEnabled": false
     },
-  
     "plugins": [
       "expo-router",
-     [
-  "expo-splash-screen",
-  {
-    "image": "./assets/images/inv3.png",
-    "backgroundColor": "#FFFFFF",
-    "dark": {
-      "image": "./assets/images/inv.jpeg",
-      "backgroundColor": "#1C1C1E"
-    },
-    "imageWidth":200
-  }
-],
-      ["expo-sqlite",
-    {
-      "useSQLCipher":true
-    }],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/inv3.png",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/images/inv.jpeg",
+            "backgroundColor": "#1C1C1E"
+          },
+          "imageWidth": 200
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-secure-store",
       "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cabfd259-86d0-46b1-aa14-2ac842b6e428"
+      }
     }
   }
 }
